@@ -1,5 +1,5 @@
 * README_EN.txt
-* 2026.06.13
+* 2026.11.26
 * contools--notepadplusplus
 
 1. DESCRIPTION
@@ -43,8 +43,6 @@ Catalog of applications, tools, modules and files included in the distribution:
 
   * Python scripts for Notepad++ PythonScript plugin using from `tacklebar`
     project.
-
-  * List files for Notepad++ MultiReplace plugin using from Notepad++.
 
 -------------------------------------------------------------------------------
 6. INSTALLATION

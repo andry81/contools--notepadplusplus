@@ -1,5 +1,5 @@
 * README_EN.txt
-* 2026.11.14
+* 2026.11.26
 * contools--notepadplusplus/tests
 
 1. DESCRIPTION
@@ -9,6 +9,7 @@
 -------------------------------------------------------------------------------
 1. DESCRIPTION
 -------------------------------------------------------------------------------
+Test details.
 
 -------------------------------------------------------------------------------
 2. REGULAR EXPRESSIONS
@@ -22,8 +23,3 @@
 
   ** `get_file_path_regex_pattern` function:
      https://regex101.com/r/BrmRSP
-
-* deploy/plugins/MultiReplace/lists/contools/find-tail-white-rem-lines-with-tail-white-lines-without-last-lr.mrl:
-
-  ** https://regex101.com/r/12HJhE
-  

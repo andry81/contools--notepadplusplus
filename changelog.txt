@@ -1,3 +1,6 @@
+2026.11.26:
+* changed: deploy, tests/_testdata/deploy, README_EN.txt, tests/README_EN.txt: moved to `wcroot` project
+
 2026.11.18:
 * new: deploy/plugins/MultiReplace/lists/tacklebar/copy-shortcut-target-by-list.replace-DESTDIR-by-CD.mrl: regexp to find and replace shortcut destination directory by a current directory (a dot)
 
