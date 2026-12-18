@@ -17,6 +17,7 @@ else:
 
 # inject globals
 setattr(npplib, 'notepad', notepad)
+setattr(npplib, 'NOTIFICATION', NOTIFICATION)
 
 # execute
 npplib.process_extra_command_line()

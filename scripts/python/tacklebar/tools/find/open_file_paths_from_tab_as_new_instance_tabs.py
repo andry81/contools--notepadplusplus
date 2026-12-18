@@ -9,15 +9,22 @@ SOURCE_FILE = os.path.normcase(os.path.abspath(inspect.getsourcefile(lambda:0)))
 SOURCE_DIR = os.path.dirname(SOURCE_FILE)
 
 if 'importlib' in globals():
-  npplib_spec = importlib.util.spec_from_loader('npplib', importlib.machinery.SourceFileLoader('npplib', SOURCE_DIR + '/libs/npplib.py'))
+  npplib_spec = importlib.util.spec_from_loader('npplib', importlib.machinery.SourceFileLoader('npplib', SOURCE_DIR + '/../../libs/npplib.py'))
   npplib = importlib.util.module_from_spec(npplib_spec)
   npplib_spec.loader.exec_module(npplib)
 else:
-  npplib = imp.load_source('npplib', SOURCE_DIR + '/libs/npplib.py')
+  npplib = imp.load_source('npplib', SOURCE_DIR + '/../../libs/npplib.py')
 
 # inject globals
+setattr(npplib, 'SOURCE_FILE', SOURCE_FILE)
+setattr(npplib, 'SOURCE_DIR', SOURCE_DIR)
 setattr(npplib, 'notepad', notepad)
 setattr(npplib, 'editor', editor)
 
 # execute
-npplib.close_altered_saved_files(False) # does close edited files (with edit history) which have has no unsaved modifications
+npplib.open_file_paths_from_tab_as_new_instance_tabs(
+  True,   # use_selection
+  True,   # allow_not_selected
+  False,  # allow_header_for_empty_path_list
+  True,   # allow_env_var_prefix
+  True)   # allow_expand_env_vars

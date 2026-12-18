@@ -1,3 +1,17 @@
+2026.12.18:
+* fixed: scripts/python/tacklebar/libs/npplib.py: missed fix (prevent regexp in `get_file_path_regex_pattern` function to match paths beginning by strings like `$'\r...`)
+* fixed: scripts/python: *.py: scripts execution fixup
+* new: tests/_testdata/python/tacklebar/libs/npplib.py: more regexp test data
+* new: scripts/python/tacklebar/tools/find/copy_bat_prefix_paths_from_tabs_to_new_instance_tabs.py: bat prefix path search script
+* changed: scripts/python/tacklebar/libs/npplib.py: improved all regexp parsers
+* changed: scripts/python/tacklebar/libs/npplib.py: rewrited file paths search functions
+* changed: scripts/python/tacklebar/libs/npplib.py: new bat prefix path search function
+* changed: scripts/python/tacklebar/libs/npplib.py: `--remove_dir_on_exit` option to remove a directory on instance exit
+* changed: scripts/python/tacklebar/libs/npplib.py: code improvement, minimization and cleanup
+* changed: scripts/python/tacklebar/tools: *.py: always reactive tabs forward by default
+* changed: README_EN.txt: readme update
+* refactor: scripts/python: *.py: scripts refactor
+
 2026.11.26:
 * changed: deploy, tests/_testdata/deploy, README_EN.txt, tests/README_EN.txt: moved to `wcroot` project
 

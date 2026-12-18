@@ -3,6 +3,9 @@ from __future__ import print_function
 def get_char_nothrow(str, index):
   return str[index] if 0 <= abs(index) < len(str) else None
 
+def to_lf(str):
+  return str.replace('\r\n', '\n').replace('\r', '\n')
+
 # NOTE:
 #   DOES NOT toggle a file attribute
 def toggle_readonly_flag_for_all_tabs(reactivate_reversed = True):
@@ -173,7 +176,7 @@ def reactivate_all_files(reactivate_reversed = True, reactive_current_at_last = 
 #   `allow_unsaved = True` - where has an unsaved modification
 #   `allow_edited = True` - where an undo or redo list is not empty
 #
-def reopen_all_files(reactivate_reversed = True, allow_unsaved = False, allow_edited = False):
+def reopen_all_files(reactivate_reversed, allow_unsaved, allow_edited):
   print('reopen_all_files:')
   print('  - reactivate_reversed: ' + str(reactivate_reversed))
   print('  - allow_unsaved:       ' + str(allow_unsaved))
@@ -246,7 +249,7 @@ def reopen_all_not_altered_files(reactivate_reversed = True):
 def reopen_all_saved_files(reactivate_reversed = True):
   return reopen_all_files(reactivate_reversed, False, True)
 
-def close_all_files(reactivate_reversed = True, allow_unsaved = False, allow_edited = False, only_edited = False):
+def close_all_files(reactivate_reversed, allow_unsaved, allow_edited, only_edited):
   print('close_all_files:')
   print('  - reactivate_reversed: ' + str(reactivate_reversed))
   print('  - allow_unsaved:       ' + str(allow_unsaved))
@@ -295,17 +298,17 @@ def close_all_files(reactivate_reversed = True, allow_unsaved = False, allow_edi
   print('* Number of skipped paths: ' + str(num_skipped))
   print()
 
-# not altered - not modified (but may be saved) and not been edited
+# not altered - not modified (but may be saved) and not edited
 def close_all_not_altered_files(reactivate_reversed = True):
   return close_all_files(reactivate_reversed, False, False, False)
+
+# must be edited AND not modified (has no unsaved changes)
+def close_all_edited_saved_files(reactivate_reversed = True):
+  return close_all_files(reactivate_reversed, False, True, True)
 
 # can be edited, but not modified (has no unsaved changes)
 def close_all_saved_files(reactivate_reversed = True):
   return close_all_files(reactivate_reversed, False, True, False)
-
-# must be edited AND not modified (has no unsaved changes)
-def close_altered_saved_files(reactivate_reversed = True):
-  return close_all_files(reactivate_reversed, False, True, True)
 
 def undo_all_files(reversed_order = True):
   print('undo_all_files:')
@@ -460,10 +463,11 @@ def process_extra_command_line():
 
   import ctypes
   from ctypes import wintypes
-  import sys, os, io, shlex
+  import sys, os, io, shlex, shutil
 
   open_from_file_list_path = ''
   remove_file_list_after_open = False
+  dirs_to_remove_on_exit = []
 
   try:
     cmdline_list = shlex.split(notepad.getCommandLine())
@@ -474,6 +478,7 @@ def process_extra_command_line():
     from_utf16be = False
 
     next_arg_is_file_list_path = False
+    next_arg_is_dir_to_remove_on_exit = False
 
     open_path_len_limit = 0 # open as is
     next_arg_is_open_path_limit = False
@@ -508,6 +513,9 @@ def process_extra_command_line():
       if next_arg_is_file_list_path:
         open_from_file_list_path = str(arg)
         next_arg_is_file_list_path = False
+      elif next_arg_is_dir_to_remove_on_exit:
+        dirs_to_remove_on_exit.append(str(arg))
+        next_arg_is_dir_to_remove_on_exit = False
       elif next_arg_is_chdir_path:
         chdir_path = str(arg)
         next_arg_is_chdir_path = False
@@ -539,6 +547,8 @@ def process_extra_command_line():
           next_arg_is_file_list_path = True
         elif arg == '--remove_file_list_after_open':
           remove_file_list_after_open = True
+        elif arg == '--remove_dir_on_exit':
+          next_arg_is_dir_to_remove_on_exit = True
         elif arg == '--open_short_path_if_gt_limit':
           next_arg_is_open_path_limit = True
         elif arg == '--child_cmdline_len_limit':
@@ -990,6 +1000,12 @@ def process_extra_command_line():
     if remove_file_list_after_open and open_from_file_list_path:
       os.remove(open_from_file_list_path)
 
+    for dir_to_remove in dirs_to_remove_on_exit:
+      notepad.callback(
+        lambda args:
+          shutil.rmtree(dir_to_remove)
+        , [NOTIFICATION.SHUTDOWN])
+
 def open_from_file_list(file_list):
   print('open_from_file_list:')
 
@@ -1062,15 +1078,23 @@ def get_current_tab_text(use_selection = False, allow_not_selected = True):
     if not text and allow_not_selected:
       text = editor.getText()
 
-  return text
+  return to_lf(text)
 
 def get_file_path_regex_pattern(allow_env_var_prefix):
-  # tested: https://regex101.com/r/BrmRSP
-
   if allow_env_var_prefix:
-    return r'(?:(?![\\/=])[a-zA-Z]:[\\/]|\\\\\?\\[a-zA-Z]:[\\/]|%[^\x00-\x1F\\/:?*<>|"\r\n]+%[\\/]|\$\{[^$%\x00-\x1F\\/:?*<>|"\r\n]+\}[\\/]|\$\([^$%\x00-\x1F\\/:?*<>|"\r\n]+\)[\\/]|\$/\{[^$%\x00-\x1F\\/:?*<>|"\r\n]+\}[\\/]|\$(?![{(\\/])[^$%\x00-\x1F\\/:?*<>|"\r\n]+[\\/])[^\x00-\x1F\\/:?*<>|"\r\n]+(?:[\\/][^\x00-\x1F\\/:?*<>|"\r\n]+)*[\\/]?(?!:[\\/])'
+    # tested: https://regex101.com/r/BrmRSP
+    return r'(["\'`])(?:(?![\\/=])\b[a-zA-Z]:[\\/]|\\\\\?\\[a-zA-Z]:[\\/]|%(?:(?!\1)[^\x00-\x1F\\/:?*<>|"\'`\r\n])+%[\\/]|\$\{(?:(?!\1)[^$%\x00-\x1F\\/:?*<>|"\r\n])+\}[\\/]|\$\((?:(?!\1)[^$%\x00-\x1F\\/:?*<>|"\r\n])+\)[\\/]|\$/\{(?:(?!\1)[^$%\x00-\x1F\\/:?*<>|"\r\n])+\}[\\/]|\$(?![{(\\/"\'`])(?:(?!\1)[^$%\x00-\x1F\\/:?*<>|"\r\n])+[\\/])(?:(?!\1)[^\x00-\x1F\\/:?*<>|"\r\n])+(?:[\\/](?:(?!\1)[^\x00-\x1F\\/:?*<>|"\r\n])+)*[\\/]?(?!:[\\/])\1|(["\'`]?)(?:(?![\\/=])\b[a-zA-Z]:[\\/]|\\\\\?\\[a-zA-Z]:[\\/]|%(?:(?!\1)[^\x00-\x1F\\/:?*<>|"\'`\r\n])+%[\\/]|\$\{(?:(?!\1)[^$%\x00-\x1F\\/:?*<>|"\r\n])+\}[\\/]|\$\((?:(?!\1)[^$%\x00-\x1F\\/:?*<>|"\r\n])+\)[\\/]|\$/\{(?:(?!\1)[^$%\x00-\x1F\\/:?*<>|"\r\n])+\}[\\/]|\$(?![{(\\/"\'`])(?:(?!\1)[^$%\x00-\x1F\\/:?*<>|"\'`\r\n])+[\\/])(?:(?!\1)[^\x00-\x1F\\/:?*<>|"\'`\r\n])+(?:[\\/](?:(?!\1)[^\x00-\x1F\\/:?*<>|"\'`\r\n])+)*[\\/]?(?!:[\\/])\2'
 
-  return r'(?:(?![\\/=])[a-zA-Z]:[\\/]|\\\\\?\\[a-zA-Z]:[\\/])[^\x00-\x1F\\/:?*<>|"\r\n]+(?:[\\/][^\x00-\x1F\\/:?*<>|"\r\n]+)*[\\/]?(?!:[\\/])'
+  # tested: https://regex101.com/r/tmH0TV
+  return r'(["\'`])(?:(?![\\/=])\b[a-zA-Z]:[\\/]|\\\\\?\\[a-zA-Z]:[\\/])(?:(?!\1)[^\x00-\x1F\\/:?*<>|"\r\n])+(?:[\\/](?:(?!\1)[^\x00-\x1F\\/:?*<>|"\r\n])+)*[\\/]?(?!:[\\/])\1|(["\'`]?)(?:(?![\\/=])\b[a-zA-Z]:[\\/]|\\\\\?\\[a-zA-Z]:[\\/])(?:(?!\1)[^\x00-\x1F\\/:?*<>|"\'`\r\n])+(?:[\\/](?:(?!\1)[^\x00-\x1F\\/:?*<>|"\'`\r\n])+)*[\\/]?(?!:[\\/])\2'
+
+def get_bat_prefix_path_regex_pattern(allow_builtins):
+  # tested: https://regex101.com/r/YKcTef
+
+  if allow_builtins:
+    return r'(["\'`])(?:%+[\w.@#$]+%+[/\\](?:(?!\1)[^"|\r\n])+|%+\??~?[fdpnxs]*0(?:(?!\1)[^"|\r\n])*?[/\\](?:(?!\1)[^"|\r\n])+)\1'
+
+  return r'(["\'`])%+[\w.@#$]+%+[/\\](?:(?!\1)[^"|\r\n])+\1'
 
 def search_file_paths_in_current_tab(use_selection = False, allow_not_selected = True, allow_env_var_prefix = True):
   text = get_current_tab_text(use_selection, allow_not_selected)
@@ -1081,7 +1105,7 @@ def search_file_paths_in_current_tab(use_selection = False, allow_not_selected =
   import re
 
   # case sensitive because there is no need to use insensitive search (slower)
-  return re.findall(get_file_path_regex_pattern(allow_env_var_prefix), text, re.MULTILINE)
+  return [m.group(0) for m in re.finditer(get_file_path_regex_pattern(allow_env_var_prefix), text, re.MULTILINE)]
 
 def expand_path(path):
   import os, re
@@ -1117,10 +1141,11 @@ def expand_path(path):
 
   return path
 
-def open_new_tab_from_current_tab_text_as_file_path_list(
-    insert_tab_file_path_as_header_comment = True, use_selection = False, allow_not_selected = True, allow_env_var_prefix = True,
-    allow_expand_env_vars = True, add_file_url_prefix = True):
-  print('open_new_tab_from_current_tab_text_as_file_path_list:')
+def copy_file_paths_from_tab_to_new_tab(
+    insert_tab_file_path_as_header_comment = True,
+    use_selection = False, allow_not_selected = True,
+    allow_env_var_prefix = True, allow_expand_env_vars = True, add_file_url_prefix = True):
+  print('copy_file_paths_from_tab_to_new_tab:')
 
   path_list = search_file_paths_in_current_tab(use_selection, allow_not_selected, allow_env_var_prefix)
 
@@ -1129,22 +1154,13 @@ def open_new_tab_from_current_tab_text_as_file_path_list(
 
   active_file = notepad.getCurrentFilename()
 
-  current_lr = "\n"
-  match editor.getEOLMode(): # get current tab line return mode
-    case 0:
-      current_lr = "\r\n"
-    case 1:
-      current_lr = "\n"
-    case 2:
-      current_lr = "\r"
-
   notepad.new()
 
   if insert_tab_file_path_as_header_comment:
-    editor.appendText('# ' + active_file + current_lr)
+    editor.appendText('# ' + active_file + '\n\n')
 
   for path in path_list:
-    path = path.strip()
+    path = path.strip(' "\'`')
 
     if path:
       if allow_expand_env_vars:
@@ -1153,81 +1169,57 @@ def open_new_tab_from_current_tab_text_as_file_path_list(
       if add_file_url_prefix:
         path = r'file://' + path
 
-      editor.appendText(path + current_lr)
+      editor.appendText(path + '\n')
 
-def open_new_tab_from_all_file_tabs_text_as_file_path_list_by_reactivate_forward(
-    insert_tab_file_path_as_header_comment = True, allow_header_for_empty_path_list = False, allow_env_var_prefix = True,
-    allow_expand_env_vars = True, add_file_url_prefix = True, reactive_current_at_last = False):
-  print('open_new_tab_from_all_file_tabs_text_as_file_path_list_by_reactivate_forward:')
+def copy_file_paths_from_tabs_to_new_tab(
+    insert_tab_file_path_as_header_comment = True, allow_header_for_empty_path_list = False,
+    use_selection = False, allow_not_selected = True,
+    allow_env_var_prefix = True, allow_expand_env_vars = True,
+    add_file_url_prefix = True, reactive_current_at_last = False):
+  print('copy_file_paths_from_tabs_to_new_tab:')
 
   import os, re
 
   all_files = notepad.getFiles() # list of tuples
   active_file = notepad.getCurrentFilename()
 
-  current_lr = "\n"
-  match editor.getEOLMode(): # get current tab line return mode
-    case 0:
-      current_lr = "\r\n"
-    case 1:
-      current_lr = "\n"
-    case 2:
-      current_lr = "\r"
-
   text = ''
-  prev_path_list_text = None
-  last_path_list_text = None
+  num_tab_file_paths = 0
 
   for f in all_files:
     file_path = f[0]
+    path_list = []
 
     if os.path.isabs(file_path): # if an absolute path, then a tab is a file opened or a new tab which is saved to a file
       notepad.activateFile(file_path)
 
-      lr = "\n"
-      match editor.getEOLMode():
-        case 0:
-          lr = "\r\n"
-        case 1:
-          lr = "\n"
-        case 2:
-          lr = "\r"
-
-      tab_text = get_current_tab_text()
-
-      if last_path_list_text:
-        prev_path_list_text = last_path_list_text
-
-      last_path_list_text = None
+      tab_text = get_current_tab_text(use_selection, allow_not_selected)
 
       if tab_text:
         # case sensitive because there is no need to use insensitive search (slower)
-        path_list = re.findall(get_file_path_regex_pattern(allow_env_var_prefix), tab_text, re.MULTILINE)
+        path_list = [m.group(0) for m in re.finditer(get_file_path_regex_pattern(allow_env_var_prefix), tab_text, re.MULTILINE)]
 
-        for path in path_list:
-          path = path.strip()
+    if num_tab_file_paths:
+      text += '\n'
 
-          if path:
-            if allow_expand_env_vars:
-              path = expand_path(path)
+    num_tab_file_paths = 0
 
-            if add_file_url_prefix:
-              path = r'file://' + path
+    if insert_tab_file_path_as_header_comment and (allow_header_for_empty_path_list or len(path_list)):
+      text += '# ' + file_path + '\n\n'
 
-            last_path_list_text = path
+    for path in path_list:
+      path = path.strip(' "\'`')
 
-            # end by the tab line return if not ended
-            if not get_char_nothrow(tab_text, -len(lr)) == lr:
-              last_path_list_text += lr
+      if path:
+        num_tab_file_paths += 1
 
-      if last_path_list_text:
-        if prev_path_list_text:
-          text += current_lr # end previous not empty path list text by current tab line return
+        if allow_expand_env_vars:
+          path = expand_path(path)
 
-        if insert_tab_file_path_as_header_comment and (allow_header_for_empty_path_list or last_path_list_text):
-          text += '# ' + file_path + current_lr
+        if add_file_url_prefix:
+          path = r'file://' + path
 
-        text += last_path_list_text
+        text += path + '\n'
 
   notepad.new()
 
@@ -1236,29 +1228,25 @@ def open_new_tab_from_all_file_tabs_text_as_file_path_list_by_reactivate_forward
   if reactive_current_at_last:
     notepad.activateFile(active_file)
 
-def open_new_instance_from_current_tab_text_as_file_path_list(use_selection = False, allow_not_selected = True, allow_env_var_prefix = True, allow_expand_env_vars = False):
-  print('open_new_instance_from_current_tab_text_as_file_path_list:')
+def open_file_paths_from_tab_as_new_instance_tabs(
+    use_selection = False, allow_not_selected = True,
+    allow_env_var_prefix = True, allow_expand_env_vars = False):
+  print('open_file_paths_from_tab_as_new_instance_tabs:')
 
   path_list = search_file_paths_in_current_tab(use_selection, allow_not_selected, allow_env_var_prefix)
 
   if not path_list:
     return None
 
-  current_lr = "\n"
-  match editor.getEOLMode(): # get current tab line return mode
-    case 0:
-      current_lr = "\r\n"
-    case 1:
-      current_lr = "\n"
-    case 2:
-      current_lr = "\r"
-
-  import sys, tempfile
+  import os, sys, tempfile
   import subprocess
 
-  with tempfile.NamedTemporaryFile(mode='w+t', newline=current_lr, encoding='utf-8', delete=False) as tmp_file:
+  with tempfile.NamedTemporaryFile(
+    prefix = os.path.splitext(os.path.basename(SOURCE_FILE))[0] + '-' if 'SOURCE_FILE' in globals() else 'tmp-',
+    mode = 'w+t', newline = '\r\n', encoding = 'utf-8', delete = False) as tmp_file:
+
     for path in path_list:
-      path = path.strip()
+      path = path.strip(' "\'`')
 
       if allow_expand_env_vars:
         path = expand_path(path)
@@ -1270,6 +1258,93 @@ def open_new_instance_from_current_tab_text_as_file_path_list(use_selection = Fa
       [
         sys.argv[0], '-nosession', '-multiInst',
         '-z', '--from_utf8', '-z', '--remove_file_list_after_open',
-        '-z', '--open_from_file_list', '-z', tmp_file.name.replace('\\','\\\\')
+        '-z', '--open_from_file_list', '-z', str(tmp_file).replace('\\','\\\\')
       ],
       stdin = None, stdout = None, stderr = None, shell = False)
+
+def copy_bat_prefix_paths_from_tabs_to_new_instance_tabs(
+    prefix_type,
+    insert_tab_file_path_as_header_comment = True, allow_header_for_empty_path_list = False,
+    use_selection = False, allow_not_selected = True,
+    allow_builtins = True, allow_expand_prefix = False,
+    add_file_url_prefix = True, reactive_current_at_last = False):
+  print('copy_bat_prefix_paths_from_tabs_to_new_instance_tabs:')
+
+  if prefix_type != 'winbat':
+    return
+
+  import os, re, sys, tempfile, subprocess
+  from pathlib import Path
+
+  all_files = notepad.getFiles() # list of tuples
+  active_file = notepad.getCurrentFilename()
+
+  file_index = -1
+  num_tab_file_paths = 0
+
+  with tempfile.TemporaryDirectory(
+    prefix = os.path.splitext(os.path.basename(SOURCE_FILE))[0] + '-' if 'SOURCE_FILE' in globals() else 'tmp-',
+    delete = False) as tmp_dir:
+
+    tmp_file_list_path = Path(tmp_dir) / 'file_list.txt'
+
+    with tmp_file_list_path.open(mode = 'w+t', newline = '\r\n', encoding = 'utf-8') as tmp_file_list:
+      for f in all_files:
+        file_index += 1
+        file_path = f[0]
+
+        path_list = []
+
+        if os.path.isabs(file_path): # if an absolute path, then a tab is a file opened or a new tab which is saved to a file
+          notepad.activateFile(file_path)
+
+          tab_text = get_current_tab_text(use_selection, allow_not_selected)
+
+          if tab_text:
+            # case sensitive because there is no need to use insensitive search (slower)
+            path_list = [m.group(0) for m in re.finditer(get_bat_prefix_path_regex_pattern(allow_builtins), tab_text, re.MULTILINE)]
+
+        text = ''
+
+        if insert_tab_file_path_as_header_comment and (allow_header_for_empty_path_list or len(path_list)):
+          text += '# ' + file_path + '\n\n'
+
+        for path in path_list:
+          path = path.strip(' "\'`')
+
+          if path:
+            if allow_expand_prefix:
+              path = expand_path(path)
+
+            if add_file_url_prefix:
+              path = r'file://' + path
+
+            text += path + '\n'
+
+        if text:
+          num_tab_file_paths += 1
+
+          tmp_file_dir = Path(tmp_dir) / f"{file_index:04d}"
+
+          tmp_file_dir.mkdir(parents = True, exist_ok = True)
+
+          tab_file_path = tmp_file_dir / Path(file_path).name
+
+          tmp_file_list.write(str(tab_file_path) + '\n')
+          tab_file_path.write_text(text, newline = '\r\n', encoding = 'utf-8')
+
+      if num_tab_file_paths:
+        try:
+          subprocess.Popen(
+            [
+              sys.argv[0], '-nosession', '-multiInst',
+              '-z', '--from_utf8',
+              '-z', '--open_from_file_list', '-z', str(tmp_file_list_path).replace('\\','\\\\'),
+              '-z', '--remove_dir_on_exit', '-z', str(tmp_dir).replace('\\','\\\\')
+            ],
+            stdin = None, stdout = None, stderr = None, shell = False)
+
+        except:
+          shutil.rmtree(tmp_dir)
+      else:
+        shutil.rmtree(tmp_dir)

@@ -9,15 +9,19 @@ SOURCE_FILE = os.path.normcase(os.path.abspath(inspect.getsourcefile(lambda:0)))
 SOURCE_DIR = os.path.dirname(SOURCE_FILE)
 
 if 'importlib' in globals():
-  npplib_spec = importlib.util.spec_from_loader('npplib', importlib.machinery.SourceFileLoader('npplib', SOURCE_DIR + '/libs/npplib.py'))
+  npplib_spec = importlib.util.spec_from_loader('npplib', importlib.machinery.SourceFileLoader('npplib', SOURCE_DIR + '/../../libs/npplib.py'))
   npplib = importlib.util.module_from_spec(npplib_spec)
   npplib_spec.loader.exec_module(npplib)
 else:
-  npplib = imp.load_source('npplib', SOURCE_DIR + '/libs/npplib.py')
+  npplib = imp.load_source('npplib', SOURCE_DIR + '/../../libs/npplib.py')
 
 # inject globals
+setattr(npplib, 'SOURCE_FILE', SOURCE_FILE)
+setattr(npplib, 'SOURCE_DIR', SOURCE_DIR)
 setattr(npplib, 'notepad', notepad)
-setattr(npplib, 'editor', editor)
+setattr(npplib, 'MENUCOMMAND', MENUCOMMAND)
 
-# execute
-npplib.reopen_all_files()
+# execute, including windows of not `multiinst` (shared) processes and the current process at the last
+npplib.close_all_npp_windows(
+  True,   # not_multiinst
+  True)   # current_proc

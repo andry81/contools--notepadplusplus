@@ -1,5 +1,5 @@
 * README_EN.txt
-* 2026.11.26
+* 2026.12.18
 * contools--notepadplusplus
 
 1. DESCRIPTION
@@ -68,51 +68,60 @@ Now each time when the Notepad++ starts it will call to `startup.py` script.
 
   Main library script.
 
-* `/scripts/python/tacklebar/open_new_tab_from_current_tab_text_as_file_path_list.py`
+* `/scripts/python/tacklebar/tools/find/copy_file_paths_from_tab_to_new_tab.py`
 
-  Script to search the current tab text for file paths and print them into a
-  new tab. The text is prefixed by a comment with the tab file path.
+  Script to search the current tab text for file paths and copy them into a
+  new tab. The text is prefixed by a comment with the tab file path has
+  searched for file paths.
 
-* `/scripts/python/tacklebar/open_new_instance_from_current_tab_text_as_file_path_list.py`
+* `/scripts/python/tacklebar/tools/find/copy_file_paths_from_tabs_to_new_tab.py`
+
+  Script to search all file tabs text for file paths and copy them into a new
+  tab. Each tab file path list is prefixed by a comment with the tab file path
+  has searched for file paths.
+
+* `/scripts/python/tacklebar/tools/find/copy_bat_prefix_paths_from_tabs_to_new_instance_tabs.py`
+
+  Script to search all file tabs text for Windows Batch prefix paths and copy
+  them into a standalone editor instance. Each tab file path list in a new
+  instance is prefixed by a comment with the associated tab file path has
+  searched for prefix paths.
+
+* `/scripts/python/tacklebar/tools/find/open_file_paths_from_tab_as_new_instance_tabs.py`
 
   Script to search the current tab text for file paths and open them in a
   standalone editor instance.
 
-* `/scripts/python/tacklebar/open_new_tab_from_all_file_tabs_text_as_file_path_list.py`
-
-  Script to search all file tabs text for file paths and print them into a new
-  tab. Each file tab path list is prefixed by a comment with the tab file path.
-
-* `/scripts/python/tacklebar/reopen_all_*files*.py`
+* `/scripts/python/tacklebar/tools/reopen/reopen_all_*files*.py`
 
   Scripts to workaround the Notepad++ bug:
     `[Feature Request] Language auto detection from simplified session file`:
     https://github.com/notepad-plus-plus/notepad-plus-plus/issues/5844
 
-* `/scripts/python/tacklebar/close_all_saved_files_*.py`
-  `/scripts/python/tacklebar/close_all_not_altered_files_*.py`
-  `/scripts/python/tacklebar/close_altered_saved_files_*.py`
+* `/scripts/python/tacklebar/tools/close/close_all_not_altered_files.py`
+  `/scripts/python/tacklebar/tools/close/close_all_edited_saved_files.py`
+  `/scripts/python/tacklebar/tools/close/close_all_saved_files.py`
 
   Scripts to safely close all saved or not altered or altered AND saved files.
 
-* `/scripts/python/tacklebar/reactivate_all_files_*.py`
+* `/scripts/python/tacklebar/tools/reactivate/reactivate_all_files_*.py`
 
   Scripts to reactivate all opened files in forward or reversed order.
 
-* `/scripts/python/tacklebar/toggle_readonly_flag_for_all_tabs.py`
+* `/scripts/python/tacklebar/tools/tabs/toggle_readonly_flag_for_all_tabs.py`
 
   Script to toggle the inner (tab) Read-Only flag for all opened files.
   Script does not clear a file Read-Only attribute.
 
-* `/scripts/python/tacklebar/set_readonly_flag_from_all_tab_files.py`
-  `/scripts/python/tacklebar/clear_readonly_flag_from_all_tab_files.py`
+* `/scripts/python/tacklebar/tools/tabs/set_readonly_flag_from_all_tab_files.py`
+  `/scripts/python/tacklebar/tools/tabs/clear_readonly_flag_from_all_tab_files.py`
 
   Script to set and clear the both the inner (tab) and the outer (file)
   Read-Only flag from all opened files.
   Both scripts synchronizes the inner and the outer flags.
 
-* `/scripts/python/tacklebar/undo_all_files.py`
-  `/scripts/python/tacklebar/redo_all_files.py`
+* `/scripts/python/tacklebar/tools/history/undo_all_files.py`
+  `/scripts/python/tacklebar/tools/history/redo_all_files.py`
 
   Script to undo/redo the history for all opened tab files.
   Useful to undo/redo the replacement action after the `Find and Replace`
@@ -129,7 +138,7 @@ Now each time when the Notepad++ starts it will call to `startup.py` script.
     To avoid the issue you have to open a standalone Notepad++ instance to
     undo/redo only a required set of tabs.
 
-* `/scripts/python/tacklebar/close_all_npp_windows.py`
+* `/scripts/python/tacklebar/tools/close/close_all_npp_windows.py`
 
   Script to close all Notepad++ windows including current process instance.
 
@@ -154,9 +163,14 @@ notepad++.exe -nosession -multiInst -z -from_utf16le -z --open_from_file_list -z
 
 Additional command line arguments:
 
-`-z --remove_file_list_after_open`
+`-z --remove_file_list_after_open -z <file-list>`
 
   Remove the file list after all paths in it is opened.
+
+`-z --remove_dir_on_exit -z <dir>`
+
+  Remove the directory on exit.
+  Does remove in order as seen on the command line.
 
 `-z --open_short_path_if_gt_limit -z 258`
 
