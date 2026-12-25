@@ -6,6 +6,42 @@ def get_char_nothrow(str, index):
 def to_lf(str):
   return str.replace('\r\n', '\n').replace('\r', '\n')
 
+def get_encoding_str(bufenc, default_str):
+  # CAUTION: BOM bytes must be written explicitly
+  enum2str = {
+    BUFFERENCODING.ANSI:          'ansi',
+    BUFFERENCODING.ENC8BIT:       'ansi',
+    BUFFERENCODING.COOKIE:        'utf-8', # Also covers specific Character Sets (e.g., Windows-1251)
+    BUFFERENCODING.UTF8:          'utf-8',
+    BUFFERENCODING.UTF8_NOBOM:    'utf-8',
+    BUFFERENCODING.UCS2BE:        'utf-16be',
+    BUFFERENCODING.UCS2BE_NOBOM:  'utf-16be',
+    BUFFERENCODING.UCS2LE:        'utf-16le',
+    BUFFERENCODING.UCS2LE_NOBOM:  'utf-16le',
+  }
+
+  return enum2str.get(bufenc, default_str)
+  
+def has_encoding_bom(bufenc):
+  bomenc = (
+    BUFFERENCODING.UTF8,
+    BUFFERENCODING.UCS2BE,
+    BUFFERENCODING.UCS2LE,
+  )
+
+  return True if bufenc in bomenc else False
+
+def get_bom_bytes(bufenc):
+  import codecs
+
+  enum2bytes = {
+    BUFFERENCODING.UTF8:    codecs.BOM_UTF8,
+    BUFFERENCODING.UCS2BE:  codecs.BOM_UTF16_BE,
+    BUFFERENCODING.UCS2LE:  codecs.BOM_UTF16_LE,
+  }
+
+  return enum2bytes.get(bufenc, bytes())
+
 # NOTE:
 #   DOES NOT toggle a file attribute
 def toggle_readonly_flag_for_all_tabs(reactivate_reversed = True):
@@ -378,9 +414,8 @@ class EnumNppWindows:
   multiinst_pid_list = []
 
 def enum_notepadpp_windows(enum_npp_windows_out):
-  import ctypes
+  import os, psutil, ctypes
   from ctypes import wintypes
-  import psutil, os
 
   class InParams:
     current_pid = 0
@@ -461,11 +496,11 @@ def enum_notepadpp_windows(enum_npp_windows_out):
 def process_extra_command_line():
   print('process_extra_command_line:')
 
-  import ctypes
+  import sys, os, io, shlex, shutil, ctypes
   from ctypes import wintypes
-  import sys, os, io, shlex, shutil
 
   open_from_file_list_path = ''
+  show_console_on_empty_open = False
   remove_file_list_after_open = False
   dirs_to_remove_on_exit = []
 
@@ -545,6 +580,8 @@ def process_extra_command_line():
           print(arg)
         elif arg == '--open_from_file_list':
           next_arg_is_file_list_path = True
+        elif arg == '--show_console_on_empty_open':
+          show_console_on_empty_open = True
         elif arg == '--remove_file_list_after_open':
           remove_file_list_after_open = True
         elif arg == '--remove_dir_on_exit':
@@ -615,10 +652,6 @@ def process_extra_command_line():
       print('--chdir: ' + chdir_path)
 
     if open_from_file_list_path:
-      if do_append or open_path_len_limit > 0:
-        import ctypes
-        from ctypes import wintypes
-
       # construct child command line
       if do_append:
         enum_npp_windows = EnumNppWindows()
@@ -669,7 +702,7 @@ def process_extra_command_line():
       # CAUTION:
       #   Do decode with explicitly stated encoding to avoid the error:
       #   `UnicodeDecodeError: 'charmap' codec can't decode byte ... in position ...: character maps to <undefined>`
-      #   (see details: https://stackoverflow.com/questions/27453879/unicode-decode-error-how-to-skip-invalid-characters/27454001#27454001 )
+      #   (see details: https://stackoverflow.com/questions/27453879/unicode-decode-error-how-to-skip-invalid-characters/27454001#27454001)
       #
       recode_to_utf8 = False
       if from_utf8:
@@ -688,7 +721,7 @@ def process_extra_command_line():
         file_content_decoded = file_content.decode('mbcs', errors = 'ignore')
 
       # To iterate over lines instead chars.
-      # (see details: https://stackoverflow.com/questions/3054604/iterate-over-the-lines-of-a-string/3054898#3054898 )
+      # (see details: https://stackoverflow.com/questions/3054604/iterate-over-the-lines-of-a-string/3054898#3054898)
       file_strings = io.StringIO(file_content_decoded)
 
       # CAUTION:
@@ -997,6 +1030,9 @@ def process_extra_command_line():
       reopen_all_files(True, allow_reopen_unsaved_files, allow_reopen_edited_files)
 
   finally:
+    if do_open_inplace and show_console_on_empty_open and not num_success_paths:
+      console.show()
+
     if remove_file_list_after_open and open_from_file_list_path:
       os.remove(open_from_file_list_path)
 
@@ -1107,39 +1143,88 @@ def search_file_paths_in_current_tab(use_selection = False, allow_not_selected =
   # case sensitive because there is no need to use insensitive search (slower)
   return [m.group(0) for m in re.finditer(get_file_path_regex_pattern(allow_env_var_prefix), text, re.MULTILINE)]
 
-def expand_path(path):
+# trim_placeholder_on_expand: trim `%..%VAR%..%` to `%VAR%` on expansion
+# return: expanded_str, is_expanded
+def expand_path_line(path, trim_placeholder_on_expand):
+  if not len(path) > 0:
+    return path
+
   import os, re
 
-  is_path_expanded = False
-  path_placeholder_prefix_match = re.match(r'%([^%\\/])+%', path)
+  is_expanded = False;
+  lstr = ''
+  vstr = ''
+  rstr = path
 
-  if path_placeholder_prefix_match:
-    path = os.path.expandvars(path)
-    is_path_expanded = True
+  trim_rstr = False
 
-  if (not path_placeholder_prefix_match) and not is_path_expanded:
-    path_placeholder_prefix_match = re.match(r'\$\{([^$%\\/]+)\}(.*)', path)
+  # %VAR%|${VAR}|$(VAR)|$/{VAR}|$VAR
+  match_str = r'([^\r\n]*?)(%([^%\\/]+)%|\$\{([^$%\\/]+)\}|\$\(([^$%\\/]+)\)|\$/\{([^$%\\/]+)\}|\$([^$%\\/]+))(.*)'
+  vstr_index_begin = 3
+  vstr_index_end = 8
 
-    if not path_placeholder_prefix_match:
-      path_placeholder_prefix_match = re.match(r'\$\(([^$%\\/]+)\)(.*)', path)
+  while len(rstr) > 0:
+    path_match = re.match(match_str, rstr, re.DOTALL)
 
-    if not path_placeholder_prefix_match:
-      path_placeholder_prefix_match = re.match(r'\$/\{([^$%\\/]+)\}(.*)', path)
+    if not path_match:
+      break
 
-    if not path_placeholder_prefix_match:
-      path_placeholder_prefix_match = re.match(r'\$([^$%\\/]+)(.*)', path)
+    vstr = ''
 
-    if path_placeholder_prefix_match:
-      path_placeholder_var_name = path_placeholder_prefix_match.group(1)
+    for vstr_index in range(vstr_index_begin, vstr_index_end):
+      vstr = path_match.group(vstr_index)
+      if not vstr is None and len(vstr) > 0:
+        break
 
-      if len(path_placeholder_var_name) > 0 and path_placeholder_var_name in os.environ:
-        path_placeholder_var_value = os.environ.get(path_placeholder_var_name)
+    if vstr is None or not len(vstr) > 0:
+      break
 
-        if len(path_placeholder_var_value) > 0:
-          path = path_placeholder_var_value + path_placeholder_prefix_match.group(2)
-          is_path_expanded = True
+    if vstr not in os.environ:
+      # don't expand not existed variables
+      if not trim_rstr:
+        lstr += path_match.group(1) + path_match.group(2)
+      else:
+        lstr += path_match.group(1).lstrip('%') + path_match.group(2)
+      rstr = path_match.group(vstr_index_end)
+      trim_rstr = False
+      continue
 
-  return path
+    val = os.environ.get(vstr)
+
+    if not len(val) > 0:
+      # don't expand existed empty variables
+      if not trim_rstr:
+        lstr += path_match.group(1) + path_match.group(2)
+      else:
+        lstr += path_match.group(1).lstrip('%') + path_match.group(2)
+      rstr = path_match.group(vstr_index_end)
+      trim_rstr = False
+      continue
+
+    if not trim_placeholder_on_expand or vstr_index != vstr_index_begin:
+      if not trim_rstr:
+        lstr += path_match.group(1) + val
+      else:
+        lstr += path_match.group(1).lstrip('%') + val
+        trim_rstr = False
+    else:
+      if not trim_rstr:
+        lstr += path_match.group(1).rstrip('%') + val
+        trim_rstr = True
+      else:
+        lstr += path_match.group(1).strip('%') + val
+
+    is_expanded = True
+
+    rstr = path_match.group(vstr_index_end)
+
+  if len(rstr) > 0:
+    if not trim_rstr:
+      lstr += rstr
+    else:
+      lstr += rstr.lstrip('%')
+
+  return lstr, is_expanded
 
 def copy_file_paths_from_tab_to_new_tab(
     insert_tab_file_path_as_header_comment = True,
@@ -1154,7 +1239,14 @@ def copy_file_paths_from_tab_to_new_tab(
 
   active_file = notepad.getCurrentFilename()
 
+  # copy current tab encoding and EOL format
+  tab_encoding = notepad.getEncoding()
+  tab_eol = notepad.getFormatType()
+
   notepad.new()
+
+  notepad.setEncoding(tab_encoding)
+  notepad.setFormatType(tab_eol)
 
   if insert_tab_file_path_as_header_comment:
     editor.appendText('# ' + active_file + '\n\n')
@@ -1164,12 +1256,13 @@ def copy_file_paths_from_tab_to_new_tab(
 
     if path:
       if allow_expand_env_vars:
-        path = expand_path(path)
+        path, _ = expand_path_line(path, True)
 
-      if add_file_url_prefix:
+      if path and add_file_url_prefix:
         path = r'file://' + path
 
-      editor.appendText(path + '\n')
+      if path:
+        editor.appendText(path + '\n')
 
 def copy_file_paths_from_tabs_to_new_tab(
     insert_tab_file_path_as_header_comment = True, allow_header_for_empty_path_list = False,
@@ -1186,18 +1279,41 @@ def copy_file_paths_from_tabs_to_new_tab(
   text = ''
   num_tab_file_paths = 0
 
+  tab_encoding = None
+  tab_eol = None
+  has_tabs_different_encoding = False
+  has_tabs_different_eol = False
+
   for f in all_files:
     file_path = f[0]
     path_list = []
 
-    if os.path.isabs(file_path): # if an absolute path, then a tab is a file opened or a new tab which is saved to a file
-      notepad.activateFile(file_path)
+    notepad.activateFile(file_path)
 
+    # copy current tab encoding and EOL format in case if is the same for all file (saved) tabs
+    text_encoding = notepad.getEncoding()
+    text_eol = notepad.getFormatType()
+
+    if os.path.isabs(file_path): # if an absolute path, then a tab is a file opened or a new tab which is saved to a file
       tab_text = get_current_tab_text(use_selection, allow_not_selected)
 
       if tab_text:
         # case sensitive because there is no need to use insensitive search (slower)
         path_list = [m.group(0) for m in re.finditer(get_file_path_regex_pattern(allow_env_var_prefix), tab_text, re.MULTILINE)]
+
+      if not has_tabs_different_encoding:
+        if not tab_encoding is None:
+          if tab_encoding != text_encoding:
+            has_tabs_different_encoding = True
+        else:
+          tab_encoding = text_encoding
+
+      if not has_tabs_different_eol:
+        if not text_eol is None:
+          if tab_eol != text_eol:
+            has_tabs_different_eol = True
+        else:
+          tab_eol = text_eol
 
     if num_tab_file_paths:
       text += '\n'
@@ -1214,14 +1330,25 @@ def copy_file_paths_from_tabs_to_new_tab(
         num_tab_file_paths += 1
 
         if allow_expand_env_vars:
-          path = expand_path(path)
+          path, _ = expand_path_line(path, True)
 
-        if add_file_url_prefix:
+        if path and add_file_url_prefix:
           path = r'file://' + path
 
-        text += path + '\n'
+        if path:
+          text += path + '\n'
 
   notepad.new()
+
+  # use default encoding and EOL format in case of different encoding/EOL in tabs
+  if has_tabs_different_encoding or tab_encoding is None:
+    tab_encoding = BUFFERENCODING.COOKIE # utf-8
+
+  if has_tabs_different_eol or tab_eol is None:
+    tab_eol = FORMATTYPE.WIN # \r\n
+
+  notepad.setEncoding(tab_encoding)
+  notepad.setFormatType(tab_eol)
 
   editor.appendText(text)
 
@@ -1238,8 +1365,7 @@ def open_file_paths_from_tab_as_new_instance_tabs(
   if not path_list:
     return None
 
-  import os, sys, tempfile
-  import subprocess
+  import os, sys, tempfile, subprocess
 
   with tempfile.NamedTemporaryFile(
     prefix = os.path.splitext(os.path.basename(SOURCE_FILE))[0] + '-' if 'SOURCE_FILE' in globals() else 'tmp-',
@@ -1248,8 +1374,8 @@ def open_file_paths_from_tab_as_new_instance_tabs(
     for path in path_list:
       path = path.strip(' "\'`')
 
-      if allow_expand_env_vars:
-        path = expand_path(path)
+      if path and allow_expand_env_vars:
+        path, _ = expand_path_line(path, True)
 
       if path:
         tmp_file.write(path + "\n")
@@ -1258,7 +1384,8 @@ def open_file_paths_from_tab_as_new_instance_tabs(
       [
         sys.argv[0], '-nosession', '-multiInst',
         '-z', '--from_utf8', '-z', '--remove_file_list_after_open',
-        '-z', '--open_from_file_list', '-z', str(tmp_file).replace('\\','\\\\')
+        '-z', '--open_from_file_list', '-z', tmp_file.name.replace('\\','\\\\'),
+        '-z', '--show_console_on_empty_open'
       ],
       stdin = None, stdout = None, stderr = None, shell = False)
 
@@ -1267,7 +1394,7 @@ def copy_bat_prefix_paths_from_tabs_to_new_instance_tabs(
     insert_tab_file_path_as_header_comment = True, allow_header_for_empty_path_list = False,
     use_selection = False, allow_not_selected = True,
     allow_builtins = True, allow_expand_prefix = False,
-    add_file_url_prefix = True, reactive_current_at_last = False):
+    add_file_url_prefix = True):
   print('copy_bat_prefix_paths_from_tabs_to_new_instance_tabs:')
 
   if prefix_type != 'winbat':
@@ -1293,11 +1420,22 @@ def copy_bat_prefix_paths_from_tabs_to_new_instance_tabs(
         file_index += 1
         file_path = f[0]
 
+        notepad.activateFile(file_path)
+
+        # copy current tab encoding and EOL format
+        text_encoding = notepad.getEncoding()
+
+        match editor.getEOLMode(): # get current tab line return mode
+          case 1:
+            text_lr = '\r'
+          case 2:
+            text_lr = '\n'
+          case _:
+            text_lr = '\r\n' # default
+
         path_list = []
 
         if os.path.isabs(file_path): # if an absolute path, then a tab is a file opened or a new tab which is saved to a file
-          notepad.activateFile(file_path)
-
           tab_text = get_current_tab_text(use_selection, allow_not_selected)
 
           if tab_text:
@@ -1314,12 +1452,13 @@ def copy_bat_prefix_paths_from_tabs_to_new_instance_tabs(
 
           if path:
             if allow_expand_prefix:
-              path = expand_path(path)
+              path, _ = expand_path_line(path, True)
 
-            if add_file_url_prefix:
+            if path and add_file_url_prefix:
               path = r'file://' + path
 
-            text += path + '\n'
+            if path:
+              text += path + '\n'
 
         if text:
           num_tab_file_paths += 1
@@ -1331,7 +1470,13 @@ def copy_bat_prefix_paths_from_tabs_to_new_instance_tabs(
           tab_file_path = tmp_file_dir / Path(file_path).name
 
           tmp_file_list.write(str(tab_file_path) + '\n')
-          tab_file_path.write_text(text, newline = '\r\n', encoding = 'utf-8')
+
+          # NOTE: we open only in the `binary` mode to write both BOM bytes and text
+          with tab_file_path.open('w+b') as tab_file:
+            if has_encoding_bom(text_encoding):
+              tab_file.write(get_bom_bytes(text_encoding))
+
+            tab_file.write(text.replace('\n', text_lr).encode(get_encoding_str(text_encoding, 'utf-8')))
 
       if num_tab_file_paths:
         try:
@@ -1340,11 +1485,145 @@ def copy_bat_prefix_paths_from_tabs_to_new_instance_tabs(
               sys.argv[0], '-nosession', '-multiInst',
               '-z', '--from_utf8',
               '-z', '--open_from_file_list', '-z', str(tmp_file_list_path).replace('\\','\\\\'),
-              '-z', '--remove_dir_on_exit', '-z', str(tmp_dir).replace('\\','\\\\')
+              '-z', '--remove_dir_on_exit', '-z', str(tmp_dir).replace('\\','\\\\'),
+              '-z', '--show_console_on_empty_open'
             ],
             stdin = None, stdout = None, stderr = None, shell = False)
 
         except:
           shutil.rmtree(tmp_dir)
-      else:
-        shutil.rmtree(tmp_dir)
+
+    # CAUTION: `tmp_dir` remove is blocked by opened inner `tmp_file_list`
+    if not num_tab_file_paths:
+      shutil.rmtree(tmp_dir)
+
+def expand_env_vars_from_tab_to_new_tab(
+    use_selection = False, allow_not_selected = True,
+    close_new_tab_if_not_expanded = False):
+  print('expand_env_vars_from_tab_to_new_tab:')
+
+  import io
+
+  tab_text = get_current_tab_text(use_selection, allow_not_selected)
+
+  if not tab_text:
+    return
+
+  active_file = notepad.getCurrentFilename()
+
+  # copy current tab encoding and EOL format
+  tab_encoding = notepad.getEncoding()
+  tab_eol = notepad.getFormatType()
+
+  notepad.new()
+
+  notepad.setEncoding(tab_encoding)
+  notepad.setFormatType(tab_eol)
+
+  # To iterate over lines instead chars.
+  # (see details: https://stackoverflow.com/questions/3054604/iterate-over-the-lines-of-a-string/3054898#3054898)
+  file_lines = io.StringIO(tab_text)
+
+  has_expansion = False
+
+  for line in file_lines:
+    line, is_line_expanded = expand_path_line(line, True)
+    has_expansion |= is_line_expanded
+    editor.appendText(line)
+
+  if close_new_tab_if_not_expanded and not has_expansion:
+    editor.setSavePoint()
+    notepad.close()
+
+def expand_env_vars_from_tabs_to_new_instance_tabs(
+    use_selection = False, allow_not_selected = True,
+    skip_new_tab_if_not_expanded = False):
+  print('expand_env_vars_from_tabs_to_new_instance_tabs:')
+
+  import os, sys, io, re, shutil, tempfile, subprocess
+  from pathlib import Path
+
+  all_files = notepad.getFiles() # list of tuples
+  active_file = notepad.getCurrentFilename()
+
+  file_index = -1
+  num_tab_file_paths = 0
+
+  with tempfile.TemporaryDirectory(
+    prefix = os.path.splitext(os.path.basename(SOURCE_FILE))[0] + '-' if 'SOURCE_FILE' in globals() else 'tmp-',
+    delete = False) as tmp_dir:
+
+    tmp_file_list_path = Path(tmp_dir) / 'file_list.txt'
+
+    with tmp_file_list_path.open(mode = 'w+t', newline = '\r\n', encoding = 'utf-8') as tmp_file_list:
+      for f in all_files:
+        file_index += 1
+        file_path = f[0]
+
+        notepad.activateFile(file_path)
+
+        # copy current tab encoding and EOL format
+        text_encoding = notepad.getEncoding()
+
+        match editor.getEOLMode(): # get current tab line return mode
+          case 1:
+            text_lr = '\r'
+          case 2:
+            text_lr = '\n'
+          case _:
+            text_lr = '\r\n' # default
+
+        tab_text = ''
+
+        if os.path.isabs(file_path): # if an absolute path, then a tab is a file opened or a new tab which is saved to a file
+          tab_text = get_current_tab_text(use_selection, allow_not_selected)
+
+        has_expansion = False
+        text = ''
+
+        if tab_text:
+          # To iterate over lines instead chars.
+          # (see details: https://stackoverflow.com/questions/3054604/iterate-over-the-lines-of-a-string/3054898#3054898)
+          file_lines = io.StringIO(tab_text)
+
+          for line in file_lines:
+            line, is_line_expanded = expand_path_line(line, True)
+            has_expansion |= is_line_expanded
+            text += line
+
+        if text and (not skip_new_tab_if_not_expanded or has_expansion):
+          num_tab_file_paths += 1
+
+          tmp_file_dir = Path(tmp_dir) / f"{file_index:04d}"
+
+          tmp_file_dir.mkdir(parents = True, exist_ok = True)
+
+          tab_file_path = tmp_file_dir / Path(file_path).name
+
+          tmp_file_list.write(str(tab_file_path) + '\n')
+
+          # NOTE: we open only in the `binary` mode to write both BOM bytes and text
+          with tab_file_path.open('w+b') as tab_file:
+            if has_encoding_bom(text_encoding):
+              tab_file.write(get_bom_bytes(text_encoding))
+
+            tab_file.write(text.replace('\n', text_lr).encode(get_encoding_str(text_encoding, 'utf-8')))
+
+      if num_tab_file_paths:
+        try:
+          subprocess.Popen(
+            [
+              sys.argv[0], '-nosession', '-multiInst',
+              '-z', '--from_utf8',
+              '-z', '--open_from_file_list', '-z', str(tmp_file_list_path).replace('\\','\\\\'),
+              '-z', '--remove_dir_on_exit', '-z', str(tmp_dir).replace('\\','\\\\'),
+              '-z', '--show_console_on_empty_open'
+            ],
+            stdin = None, stdout = None, stderr = None, shell = False)
+
+        except:
+          shutil.rmtree(tmp_dir)
+
+    # CAUTION: `tmp_dir` remove is blocked by opened inner `tmp_file_list`
+    if not num_tab_file_paths:
+      shutil.rmtree(tmp_dir)

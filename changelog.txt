@@ -1,10 +1,20 @@
+2026.12.25:
+* fixed: scripts/python: *.py: scripts execution fixup
+* new: scripts/python/tacklebar: libs/npplib.py, tools/expand/expand_env_vars_from_tab_to_new_tab.py: `expand_env_vars_from_tab_to_new_tab` function to expand environment variables in a current tab into a new tab and auto close it if nothing is expanded
+* new: scripts/python/tacklebar: libs/npplib.py, tools/expand/expand_env_vars_from_tabs_to_new_instance_tabs.py: `expand_env_vars_from_tabs_to_new_instance_tabs` function to expand environment variables in all file tabs into a new instance tabs and skip those tabs if nothing is expanded in them
+* changed: scripts/python/tacklebar/libs/npplib.py: variables expansion in `expand_path_line` is rewritten, now expands the whole line leaving the line returns as is, `%` duplication around variable placeholders does strip in case of expansion, only existed not empty variables does expand
+* changed: scripts/python/tacklebar: libs/npplib.py, tools/find/copy_*.py: tab encoding and EOL format does copy in case if a single or the same for all tabs, otherwise use `utf-8` and/or Windows Format EOLs
+* changed: scripts/python: tacklebar/libs/npplib.py, startup.py: `--show_console_on_empty_open` flag to show PythonScript plugin console if no succeeded paths is opened
+* changed: scripts/python/tacklebar: *.py: code refactor and cleanup
+* changed: README_EN.txt: readme update
+
 2026.12.18:
 * fixed: scripts/python/tacklebar/libs/npplib.py: missed fix (prevent regexp in `get_file_path_regex_pattern` function to match paths beginning by strings like `$'\r...`)
 * fixed: scripts/python: *.py: scripts execution fixup
 * new: tests/_testdata/python/tacklebar/libs/npplib.py: more regexp test data
 * new: scripts/python/tacklebar/tools/find/copy_bat_prefix_paths_from_tabs_to_new_instance_tabs.py: bat prefix path search script
 * changed: scripts/python/tacklebar/libs/npplib.py: improved all regexp parsers
-* changed: scripts/python/tacklebar/libs/npplib.py: rewrited file paths search functions
+* changed: scripts/python/tacklebar/libs/npplib.py: file paths search functions is rewritten
 * changed: scripts/python/tacklebar/libs/npplib.py: new bat prefix path search function
 * changed: scripts/python/tacklebar/libs/npplib.py: `--remove_dir_on_exit` option to remove a directory on instance exit
 * changed: scripts/python/tacklebar/libs/npplib.py: code improvement, minimization and cleanup

@@ -20,6 +20,8 @@ setattr(npplib, 'SOURCE_FILE', SOURCE_FILE)
 setattr(npplib, 'SOURCE_DIR', SOURCE_DIR)
 setattr(npplib, 'notepad', notepad)
 setattr(npplib, 'editor', editor)
+setattr(npplib, 'BUFFERENCODING', BUFFERENCODING)
+setattr(npplib, 'FORMATTYPE', FORMATTYPE)
 
 # execute, does not allow header for an empty file path list, does not reactivate current tab at the last
 npplib.copy_file_paths_from_tabs_to_new_tab(

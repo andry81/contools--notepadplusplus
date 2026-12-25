@@ -1,5 +1,5 @@
 * README_EN.txt
-* 2026.12.18
+* 2026.12.25
 * contools--notepadplusplus
 
 1. DESCRIPTION
@@ -74,6 +74,14 @@ Now each time when the Notepad++ starts it will call to `startup.py` script.
   new tab. The text is prefixed by a comment with the tab file path has
   searched for file paths.
 
+  Examples:
+
+    * With variables prefix:
+      https://regex101.com/r/BrmRSP
+
+    * Without variables prefix:
+      https://regex101.com/r/tmH0TV
+
 * `/scripts/python/tacklebar/tools/find/copy_file_paths_from_tabs_to_new_tab.py`
 
   Script to search all file tabs text for file paths and copy them into a new
@@ -87,10 +95,29 @@ Now each time when the Notepad++ starts it will call to `startup.py` script.
   instance is prefixed by a comment with the associated tab file path has
   searched for prefix paths.
 
+  Examples:
+
+    * https://regex101.com/r/YKcTef
+
 * `/scripts/python/tacklebar/tools/find/open_file_paths_from_tab_as_new_instance_tabs.py`
 
   Script to search the current tab text for file paths and open them in a
   standalone editor instance.
+
+* `/scripts/python/tacklebar/tools/expand/expand_env_vars_from_tab_to_new_tab.py`
+
+  Script to expand environment variable placeholders in the current tab text
+  into a new tab.
+  The new tab does auto close if nothing is expanded.
+  Only exited not empty variables does expand.
+  The new tab has the same encoding and EOL as the expanded tab.
+
+* `/scripts/python/tacklebar/tools/expand/expand_env_vars_from_tabs_to_new_instance_tabs.py`
+
+  Script to expand environment variable placeholders in all file tabs text
+  into a new instance tabs and skip those tabs if nothing is expanded in them.
+  Only exited not empty variables does expand.
+  The new instance tabs has the same encoding and EOL as the expanded tabs.
 
 * `/scripts/python/tacklebar/tools/reopen/reopen_all_*files*.py`
 
@@ -162,6 +189,10 @@ notepad++.exe -nosession -multiInst -z -from_utf16 -z --open_from_file_list -z "
 notepad++.exe -nosession -multiInst -z -from_utf16le -z --open_from_file_list -z "<utf-16le-without-bom-paths-list-file>"
 
 Additional command line arguments:
+
+`-z --show_console_on_empty_open`
+
+  Shows PythonScript plugin console if no succeeded paths is opened.
 
 `-z --remove_file_list_after_open -z <file-list>`
 

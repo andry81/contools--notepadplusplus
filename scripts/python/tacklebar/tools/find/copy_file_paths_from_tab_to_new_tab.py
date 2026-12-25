@@ -27,5 +27,5 @@ npplib.copy_file_paths_from_tab_to_new_tab(
   True,   # use_selection
   True,   # allow_not_selected
   True,   # allow_env_var_prefix
-  True,   # allow_expand_env_vars
+  False,  # allow_expand_env_vars
   False)  # add_file_url_prefix

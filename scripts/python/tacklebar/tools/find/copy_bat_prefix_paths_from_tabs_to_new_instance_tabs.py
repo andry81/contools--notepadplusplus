@@ -20,6 +20,7 @@ setattr(npplib, 'SOURCE_FILE', SOURCE_FILE)
 setattr(npplib, 'SOURCE_DIR', SOURCE_DIR)
 setattr(npplib, 'notepad', notepad)
 setattr(npplib, 'editor', editor)
+setattr(npplib, 'BUFFERENCODING', BUFFERENCODING)
 
 # execute
 npplib.copy_bat_prefix_paths_from_tabs_to_new_instance_tabs(
@@ -30,5 +31,4 @@ npplib.copy_bat_prefix_paths_from_tabs_to_new_instance_tabs(
   True,     # allow_not_selected
   True,     # allow_builtins
   False,    # allow_expand_prefix
-  False,    # add_file_url_prefix
-  False)    # reactive_current_at_last
+  False)    # add_file_url_prefix

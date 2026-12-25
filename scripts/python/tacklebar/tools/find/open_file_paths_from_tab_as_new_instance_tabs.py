@@ -25,6 +25,5 @@ setattr(npplib, 'editor', editor)
 npplib.open_file_paths_from_tab_as_new_instance_tabs(
   True,   # use_selection
   True,   # allow_not_selected
-  False,  # allow_header_for_empty_path_list
   True,   # allow_env_var_prefix
   True)   # allow_expand_env_vars

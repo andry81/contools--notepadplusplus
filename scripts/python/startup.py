@@ -17,6 +17,7 @@ else:
 
 # inject globals
 setattr(npplib, 'notepad', notepad)
+setattr(npplib, 'console', console)
 setattr(npplib, 'NOTIFICATION', NOTIFICATION)
 
 # execute
