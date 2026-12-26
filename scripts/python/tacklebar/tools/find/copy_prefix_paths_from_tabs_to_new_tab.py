@@ -24,7 +24,7 @@ setattr(npplib, 'BUFFERENCODING', BUFFERENCODING)
 setattr(npplib, 'FORMATTYPE', FORMATTYPE)
 
 # execute, does not allow header for an empty file path list, does not reactivate current tab at the last
-npplib.copy_file_paths_from_tabs_to_new_tab(
+npplib.copy_prefix_paths_from_tabs_to_new_tab(
   True,   # insert_tab_file_path_as_header_comment
   False,  # allow_header_for_empty_path_list
   False,  # use_selection

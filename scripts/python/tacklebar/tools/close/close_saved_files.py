@@ -22,5 +22,5 @@ setattr(npplib, 'notepad', notepad)
 setattr(npplib, 'editor', editor)
 
 # execute, does not close unsaved files (to avoid save request dialog), but can close edited files (with edit history)
-npplib.close_all_saved_files(
+npplib.close_saved_files(
   False)  # reactivate_reversed

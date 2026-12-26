@@ -21,9 +21,6 @@ setattr(npplib, 'SOURCE_DIR', SOURCE_DIR)
 setattr(npplib, 'notepad', notepad)
 setattr(npplib, 'editor', editor)
 
-# execute
-npplib.open_file_paths_from_tab_as_new_instance_tabs(
-  True,   # use_selection
-  True,   # allow_not_selected
-  True,   # allow_env_var_prefix
-  True)   # allow_expand_env_vars
+# execute, does close edited files (with edit history) which have has no unsaved modifications
+npplib.close_edited_saved_files(
+  False)  # reactivate_reversed

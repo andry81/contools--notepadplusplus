@@ -24,7 +24,6 @@ setattr(npplib, 'BUFFERENCODING', BUFFERENCODING)
 
 # execute
 npplib.copy_bat_prefix_paths_from_tabs_to_new_instance_tabs(
-  'winbat', # prefix_type,
   True,     # insert_tab_file_path_as_header_comment
   False,    # allow_header_for_empty_path_list
   False,    # use_selection

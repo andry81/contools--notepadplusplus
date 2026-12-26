@@ -1,5 +1,5 @@
 * README_EN.txt
-* 2026.12.25
+* 2026.12.26
 * contools--notepadplusplus
 
 1. DESCRIPTION
@@ -41,7 +41,7 @@ Second mirror:
 -------------------------------------------------------------------------------
 Catalog of applications, tools, modules and files included in the distribution:
 
-  * Python scripts for Notepad++ PythonScript plugin using from `tacklebar`
+  * Python scripts for Notepad++ `PythonScript` plugin using from `tacklebar`
     project.
 
 -------------------------------------------------------------------------------
@@ -55,7 +55,7 @@ Catalog of applications, tools, modules and files included in the distribution:
 2. Copy scripts into `scripts` sub directory inside the Notepad++ directory:
    `../plugins/Config/PythonScript`.
 
-3. Change the initialization item from the PythonScript configuration menu
+3. Change the initialization item from the `PythonScript` configuration menu
    item: `Plugins->Python Scripts->Configuration...`:
    From `LAZY` to `ATSTARTUP`
 
@@ -68,7 +68,7 @@ Now each time when the Notepad++ starts it will call to `startup.py` script.
 
   Main library script.
 
-* `/scripts/python/tacklebar/tools/find/copy_file_paths_from_tab_to_new_tab.py`
+* `/scripts/python/tacklebar/tools/find/copy_prefix_paths_from_tab_to_new_tab.py`
 
   Script to search the current tab text for file paths and copy them into a
   new tab. The text is prefixed by a comment with the tab file path has
@@ -82,11 +82,12 @@ Now each time when the Notepad++ starts it will call to `startup.py` script.
     * Without variables prefix:
       https://regex101.com/r/tmH0TV
 
-* `/scripts/python/tacklebar/tools/find/copy_file_paths_from_tabs_to_new_tab.py`
+* `/scripts/python/tacklebar/tools/find/copy_prefix_paths_from_tabs_to_new_tab.py`
 
   Script to search all file tabs text for file paths and copy them into a new
   tab. Each tab file path list is prefixed by a comment with the tab file path
   has searched for file paths.
+  Unnamed (new) not saved tabs does not process.
 
 * `/scripts/python/tacklebar/tools/find/copy_bat_prefix_paths_from_tabs_to_new_instance_tabs.py`
 
@@ -94,15 +95,32 @@ Now each time when the Notepad++ starts it will call to `startup.py` script.
   them into a standalone editor instance. Each tab file path list in a new
   instance is prefixed by a comment with the associated tab file path has
   searched for prefix paths.
+  Unnamed (new) not saved tabs does not process.
 
   Examples:
 
     * https://regex101.com/r/YKcTef
 
-* `/scripts/python/tacklebar/tools/find/open_file_paths_from_tab_as_new_instance_tabs.py`
+* `/scripts/python/tacklebar/tools/find/open_prefix_paths_from_tab_as_new_instance_tabs.py`
 
   Script to search the current tab text for file paths and open them in a
   standalone editor instance.
+  Unnamed (new) not saved tabs does not process.
+
+* `/scripts/python/tacklebar/tools/merge/merge_prefix_paths_from_tab_to_new_tab.py`
+
+  Script to merge and sort file lines in the current tab text which may contain
+  prefix paths into a new tab.
+  Variables does not expand, but variable placeholders does trim.
+  The new tab has the same encoding and EOL as the expanded tab.
+
+* `/scripts/python/tacklebar/tools/merge/merge_prefix_paths_from_tabs_to_new_instance_tabs.py`
+
+  Script to merge and sort file lines in all file tabs text which may contain
+  prefix paths into a new instance tabs.
+  Variables does not expand, but variable placeholders does trim.
+  The new instance tabs has the same encoding and EOL as the expanded tabs.
+  Unnamed (new) not saved tabs does not process.
 
 * `/scripts/python/tacklebar/tools/expand/expand_env_vars_from_tab_to_new_tab.py`
 
@@ -118,6 +136,7 @@ Now each time when the Notepad++ starts it will call to `startup.py` script.
   into a new instance tabs and skip those tabs if nothing is expanded in them.
   Only exited not empty variables does expand.
   The new instance tabs has the same encoding and EOL as the expanded tabs.
+  Unnamed (new) not saved tabs does not process.
 
 * `/scripts/python/tacklebar/tools/reopen/reopen_all_*files*.py`
 
@@ -125,11 +144,13 @@ Now each time when the Notepad++ starts it will call to `startup.py` script.
     `[Feature Request] Language auto detection from simplified session file`:
     https://github.com/notepad-plus-plus/notepad-plus-plus/issues/5844
 
-* `/scripts/python/tacklebar/tools/close/close_all_not_altered_files.py`
-  `/scripts/python/tacklebar/tools/close/close_all_edited_saved_files.py`
-  `/scripts/python/tacklebar/tools/close/close_all_saved_files.py`
+* `/scripts/python/tacklebar/tools/close/close_not_altered_files.py`
+  `/scripts/python/tacklebar/tools/close/close_edited_saved_files.py`
+  `/scripts/python/tacklebar/tools/close/close_saved_files.py`
+  `/scripts/python/tacklebar/tools/close/close_unnamed_unsaved_tabs.py`
 
-  Scripts to safely close all saved or not altered or altered AND saved files.
+  Scripts to safely close all saved or not altered or altered AND saved files
+  or unnamed (new) AND unsaved tabs.
 
 * `/scripts/python/tacklebar/tools/reactivate/reactivate_all_files_*.py`
 
@@ -192,7 +213,8 @@ Additional command line arguments:
 
 `-z --show_console_on_empty_open`
 
-  Shows PythonScript plugin console if no succeeded paths is opened.
+  Shows `PythonScript` plugin console if no succeeded paths is opened.
+  Has no effect in the append mode in case of a not in place open.
 
 `-z --remove_file_list_after_open -z <file-list>`
 

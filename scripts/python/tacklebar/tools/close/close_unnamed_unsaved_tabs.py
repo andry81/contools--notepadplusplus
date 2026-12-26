@@ -21,11 +21,6 @@ setattr(npplib, 'SOURCE_DIR', SOURCE_DIR)
 setattr(npplib, 'notepad', notepad)
 setattr(npplib, 'editor', editor)
 
-# execute
-npplib.copy_file_paths_from_tab_to_new_tab(
-  True,   # insert_tab_file_path_as_header_comment
-  True,   # use_selection
-  True,   # allow_not_selected
-  True,   # allow_env_var_prefix
-  False,  # allow_expand_env_vars
-  False)  # add_file_url_prefix
+# execute, does close unnamed (new) unsaved tabs
+npplib.close_unnamed_unsaved_tabs(
+  False)  # reactivate_reversed

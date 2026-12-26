@@ -1,3 +1,12 @@
+2026.12.26:
+* fixed: scripts/python: *.py: scripts execution fixup
+* new: scripts/python/tacklebar: libs/npplib.py, tools/merge/merge_prefix_paths_from_tab_to_new_tab.py: `merge_prefix_paths_from_tab_to_new_tab` function to merge and sort file lines in the current tab text which may contain prefix paths into a new tab
+* new: scripts/python/tacklebar: libs/npplib.py, tools/merge/merge_prefix_paths_from_tabs_to_new_instance_tabs.py: `merge_prefix_paths_from_tabs_to_new_instance_tabs` function to to merge and sort file lines in all file tabs text which may contain prefix paths into a new instance tabs
+* new: scripts/python/tacklebar: libs/npplib.py, tools/close/close_unnamed_unsaved_tabs.py: `close_unnamed_unsaved_tabs` function to to merge and sort file lines in all file tabs text which may contain prefix paths into a new instance tabs
+* changed: scripts/python/tacklebar/libs/npplib.py: made all imports global
+* changed: scripts/python/tacklebar/libs/npplib.py: code improvement, refactor, cleanup
+* changed: README_EN.txt: readme update
+
 2026.12.25:
 * fixed: scripts/python: *.py: scripts execution fixup
 * new: scripts/python/tacklebar: libs/npplib.py, tools/expand/expand_env_vars_from_tab_to_new_tab.py: `expand_env_vars_from_tab_to_new_tab` function to expand environment variables in a current tab into a new tab and auto close it if nothing is expanded

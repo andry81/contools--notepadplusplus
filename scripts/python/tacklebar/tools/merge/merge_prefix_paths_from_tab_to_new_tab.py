@@ -21,6 +21,7 @@ setattr(npplib, 'SOURCE_DIR', SOURCE_DIR)
 setattr(npplib, 'notepad', notepad)
 setattr(npplib, 'editor', editor)
 
-# execute, does not close unsaved (to avoid save request dialog) or edited files (to avoid lose edit history)
-npplib.close_all_not_altered_files(
-  False)  # reactivate_reversed
+# execute
+npplib.merge_prefix_paths_from_tab_to_new_tab(
+  True,   # use_selection
+  True)   # allow_not_selected
